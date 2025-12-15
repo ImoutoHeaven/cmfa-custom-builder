@@ -62,6 +62,24 @@ jobs:
           path: cmfa/core/src/foss/golang/clash
           fetch-depth: 1
 
+      - name: Ensure core remote ref exists (for CMFA CMake versioning)
+        shell: bash
+        run: |
+          set -euo pipefail
+          core_dir="cmfa/core/src/foss/golang/clash"
+          ref='${{ inputs.core_ref }}'
+
+          ref="${ref#refs/heads/}"
+          ref="${ref#refs/tags/}"
+          ref="${ref#origin/}"
+
+          if [[ "$ref" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+            ref="custom"
+          fi
+
+          git -C "$core_dir" update-ref "refs/remotes/origin/${ref}" HEAD
+          git -C "$core_dir" show-ref "refs/remotes/origin/${ref}"
+
       - name: Resolve SHAs
         id: sha
         shell: bash

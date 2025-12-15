@@ -132,10 +132,44 @@ jobs:
           echo "CMFA_SHA=${{ steps.sha.outputs.cmfa_sha }}" >> "$GITHUB_STEP_SUMMARY"
           echo "CORE_SHA=${{ steps.sha.outputs.core_sha }}" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload artifacts
+      - name: Upload APK (universal)
         uses: actions/upload-artifact@v4
         with:
-          name: cmfa-${{ steps.sha.outputs.cmfa_sha }}__core-${{ steps.sha.outputs.core_sha }}
-          path: |
-            cmfa/app/build/outputs/apk/**/*.apk
-            cmfa/app/build/outputs/bundle/**/*.aab
+          name: cmfa-${{ steps.sha.outputs.cmfa_sha }}__core-${{ steps.sha.outputs.core_sha }}__apk-universal
+          if-no-files-found: warn
+          path: cmfa/app/build/outputs/apk/**/release/*-universal-*.apk
+
+      - name: Upload APK (arm64-v8a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmfa-${{ steps.sha.outputs.cmfa_sha }}__core-${{ steps.sha.outputs.core_sha }}__apk-arm64-v8a
+          if-no-files-found: warn
+          path: cmfa/app/build/outputs/apk/**/release/*-arm64-v8a-*.apk
+
+      - name: Upload APK (armeabi-v7a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmfa-${{ steps.sha.outputs.cmfa_sha }}__core-${{ steps.sha.outputs.core_sha }}__apk-armeabi-v7a
+          if-no-files-found: warn
+          path: cmfa/app/build/outputs/apk/**/release/*-armeabi-v7a-*.apk
+
+      - name: Upload APK (x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmfa-${{ steps.sha.outputs.cmfa_sha }}__core-${{ steps.sha.outputs.core_sha }}__apk-x86_64
+          if-no-files-found: warn
+          path: cmfa/app/build/outputs/apk/**/release/*-x86_64-*.apk
+
+      - name: Upload APK (x86)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmfa-${{ steps.sha.outputs.cmfa_sha }}__core-${{ steps.sha.outputs.core_sha }}__apk-x86
+          if-no-files-found: warn
+          path: cmfa/app/build/outputs/apk/**/release/*-x86-*.apk
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmfa-${{ steps.sha.outputs.cmfa_sha }}__core-${{ steps.sha.outputs.core_sha }}__aab
+          if-no-files-found: warn
+          path: cmfa/app/build/outputs/bundle/**/*.aab

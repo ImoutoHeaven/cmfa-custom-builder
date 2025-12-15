@@ -62,6 +62,14 @@ jobs:
           path: cmfa/core/src/foss/golang/clash
           fetch-depth: 1
 
+      - name: Resolve SHAs
+        id: sha
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "cmfa_sha=$(git -C cmfa rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "core_sha=$(git -C cmfa/core/src/foss/golang/clash rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -75,6 +83,18 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: "1.25"
+
+      - name: Go mod tidy (before build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in cmfa/core/src/foss/golang cmfa/core/src/main/golang; do
+            echo "::group::go mod tidy in ${dir}"
+            pushd "$dir" >/dev/null
+            go mod tidy
+            popd >/dev/null
+            echo "::endgroup::"
+          done
 
       - name: Update CA bundle for core
         shell: bash
@@ -91,13 +111,13 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew --no-daemon ${{ inputs.gradle_task }}
-          echo "CMFA_SHA=$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          echo "CORE_SHA=$(cd core/src/foss/golang/clash && git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "CMFA_SHA=${{ steps.sha.outputs.cmfa_sha }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "CORE_SHA=${{ steps.sha.outputs.core_sha }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: cmfa-${{ inputs.cmfa_ref }}__core-${{ inputs.core_ref }}
+          name: cmfa-${{ steps.sha.outputs.cmfa_sha }}__core-${{ steps.sha.outputs.core_sha }}
           path: |
             cmfa/app/build/outputs/apk/**/*.apk
             cmfa/app/build/outputs/bundle/**/*.aab

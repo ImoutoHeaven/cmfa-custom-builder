@@ -1,0 +1,103 @@
+name: Build CMFA (custom core)
+
+on:
+  workflow_dispatch:
+    inputs:
+      cmfa_repo:
+        description: "CMFA repo (owner/repo or https://github.com/owner/repo)"
+        required: true
+        default: "MetaCubeX/ClashMetaForAndroid"
+      cmfa_ref:
+        description: "CMFA ref (branch/tag/commit)"
+        required: true
+        default: "main"
+      core_repo:
+        description: "mihomo repo (owner/repo or https://github.com/owner/repo)"
+        required: true
+        default: "MetaCubeX/mihomo"
+      core_ref:
+        description: "mihomo ref (branch/tag/commit)"
+        required: true
+        default: "Alpha"
+      gradle_task:
+        description: "Gradle task"
+        required: true
+        default: "app:assembleAlphaRelease"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Normalize inputs
+        id: norm
+        shell: bash
+        run: |
+          set -euo pipefail
+          normalize_repo() {
+            local value="$1"
+            value="${value#https://github.com/}"
+            value="${value%.git}"
+            echo "$value"
+          }
+          echo "cmfa_repo=$(normalize_repo '${{ inputs.cmfa_repo }}')" >> "$GITHUB_OUTPUT"
+          echo "core_repo=$(normalize_repo '${{ inputs.core_repo }}')" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout CMFA
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.norm.outputs.cmfa_repo }}
+          ref: ${{ inputs.cmfa_ref }}
+          path: cmfa
+          submodules: false
+
+      - name: Prepare core path
+        shell: bash
+        run: rm -rf cmfa/core/src/foss/golang/clash
+
+      - name: Checkout mihomo core into CMFA tree
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.norm.outputs.core_repo }}
+          ref: ${{ inputs.core_ref }}
+          path: cmfa/core/src/foss/golang/clash
+          fetch-depth: 1
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+
+      - name: Update CA bundle for core
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates
+          sudo update-ca-certificates
+          cp -f /etc/ssl/certs/ca-certificates.crt \
+            cmfa/core/src/foss/golang/clash/component/ca/ca-certificates.crt
+
+      - name: Build
+        working-directory: cmfa
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon ${{ inputs.gradle_task }}
+          echo "CMFA_SHA=$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "CORE_SHA=$(cd core/src/foss/golang/clash && git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmfa-${{ inputs.cmfa_ref }}__core-${{ inputs.core_ref }}
+          path: |
+            cmfa/app/build/outputs/apk/**/*.apk
+            cmfa/app/build/outputs/bundle/**/*.aab
